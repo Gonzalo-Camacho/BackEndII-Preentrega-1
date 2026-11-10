@@ -127,10 +127,18 @@ export const createNewEvent = async (eventData) => {
 };
 
 export const getEvent = async (eventId) => {
-  return getEventById(eventId);
+  const event = await getEventById(eventId);
+
+  if (!event || !["published", "finished"].includes(event.status)) {
+    const error = new Error("Evento no encontrado");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  return event;
 };
 
-export const updateExistingEvent = async (eventId, updateData) => {
+export const updateExistingEvent = async (eventId, updateData, user) => {
   const event = await getEventById(eventId);
 
   if (!event) {
@@ -139,18 +147,35 @@ export const updateExistingEvent = async (eventId, updateData) => {
     throw error;
   }
 
+  // Verificar permisos sobre el evento
+  const isAdmin = user.role === "admin";
+  const isOwner =
+    user.role === "organizer" &&
+    event.organizer.toString() === user.id;
+
+  if (!isAdmin && !isOwner) {
+    const error = new Error(
+      "No tenés permisos para modificar este evento"
+    );
+    error.statusCode = 403;
+    throw error;
+  }
+
+  // No permitir modificar eventos cancelados
   if (event.status === "cancelled") {
     throw createValidationError(
       "No se puede modificar un evento cancelado"
     );
   }
 
+  // El estado se modifica mediante otro endpoint
   if (updateData.status !== undefined) {
     throw createValidationError(
       "El estado debe modificarse mediante el endpoint específico"
     );
   }
 
+  // Validar fecha
   if (updateData.date !== undefined) {
     const newDate = new Date(updateData.date);
 
@@ -159,12 +184,15 @@ export const updateExistingEvent = async (eventId, updateData) => {
     }
 
     if (newDate <= new Date()) {
-      throw createValidationError("No se puede asignar una fecha pasada");
+      throw createValidationError(
+        "No se puede asignar una fecha pasada"
+      );
     }
 
     updateData.date = newDate;
   }
 
+  // Validar capacidad
   if (updateData.capacity !== undefined) {
     if (
       !Number.isInteger(Number(updateData.capacity)) ||
@@ -178,6 +206,7 @@ export const updateExistingEvent = async (eventId, updateData) => {
     updateData.capacity = Number(updateData.capacity);
   }
 
+  // Validar precio
   if (updateData.price !== undefined) {
     if (
       updateData.price === null ||
@@ -196,7 +225,7 @@ export const updateExistingEvent = async (eventId, updateData) => {
   return editEvent(eventId, updateData);
 };
 
-export const changeEventStatus = async (eventId, newStatus) => {
+export const changeEventStatus = async (eventId, newStatus, user) => {
   const event = await getEventById(eventId);
 
   if (!event) {
@@ -205,16 +234,35 @@ export const changeEventStatus = async (eventId, newStatus) => {
     throw error;
   }
 
+  // Verificar permisos sobre el evento
+  const isAdmin = user.role === "admin";
+  const isOwner =
+    user.role === "organizer" &&
+    event.organizer.toString() === user.id;
+
+  if (!isAdmin && !isOwner) {
+    const error = new Error(
+      "No tenés permisos para modificar este evento"
+    );
+    error.statusCode = 403;
+    throw error;
+  }
+
   if (event.status === "cancelled") {
     throw createValidationError(
-      "No se puede modificar el estado de un evento cancelado"
+      "No se puede modificar un evento cancelado"
     );
   }
 
-  const allowedStatuses = ["draft", "published", "cancelled", "finished"];
+  const allowedStatuses = [
+    "draft",
+    "published",
+    "cancelled",
+    "finished"
+  ];
 
   if (!allowedStatuses.includes(newStatus)) {
-    throw createValidationError("El estado del evento no es válido");
+    throw createValidationError("El estado solicitado no es válido");
   }
 
   if (

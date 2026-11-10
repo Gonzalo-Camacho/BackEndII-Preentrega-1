@@ -5,6 +5,8 @@ import {
   cancelUserTicket
 } from "../services/ticket.service.js";
 
+import { ticketDTO } from "../dtos/ticket.dto.js";
+
 export const createTicketController = async (req, res, next) => {
   try {
     const { eid } = req.params;
@@ -21,7 +23,7 @@ export const createTicketController = async (req, res, next) => {
       message: result.emailSent
         ? "Inscripción confirmada. Se envió el correo de confirmación."
         : "Inscripción confirmada, pero no se pudo enviar el correo.",
-      payload: result.ticket
+      payload: ticketDTO(result.ticket)
     });
   } catch (error) {
     next(error);
@@ -34,7 +36,7 @@ export const getMyTicketsController = async (req, res, next) => {
 
     res.status(200).json({
       status: "success",
-      payload: tickets
+      payload: tickets.map(ticketDTO)
     });
   } catch (error) {
     next(error);
@@ -48,7 +50,7 @@ export const getEventTicketsController = async (req, res, next) => {
 
     res.status(200).json({
       status: "success",
-      payload: tickets
+      payload: tickets.map(ticketDTO)
     });
   } catch (error) {
     next(error);
@@ -63,7 +65,7 @@ export const cancelTicketController = async (req, res, next) => {
     res.status(200).json({
       status: "success",
       message: "Inscripción cancelada correctamente",
-      payload: ticket
+      payload: ticketDTO(ticket)
     });
   } catch (error) {
     next(error);

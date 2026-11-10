@@ -2,6 +2,7 @@
 import { getSessions, getUsers } from "../services/sessions.service.js";
 import { generateToken } from "../utils/jwt.js";
 import { NODE_ENV } from "../config/env.config.js";
+import { userDTO } from "../dtos/user.dto.js";
 
 export const getSessionsController = async (req, res, next) => {
   try {
@@ -19,7 +20,7 @@ export const getSessionsController = async (req, res, next) => {
 export const registerUserController = (req, res) => {
   res.status(201).json({
     status: "success",
-    payload: req.user
+    payload: userDTO(req.user)
   });
 };
 
@@ -41,11 +42,9 @@ export const loginUserController = (req, res) => {
 };
 
 export const getCurrentUserController = (req, res) => {
-  const { id, email, role } = req.user;
-
   res.status(200).json({
     status: "success",
-    payload: { id, email, role }
+    payload: userDTO(req.user)
   });
 };
 
@@ -68,7 +67,7 @@ export const getUsersController = async (req, res, next) => {
 
     res.status(200).json({
       status: "success",
-      payload: users
+      payload: users.map(userDTO)
     });
   } catch (error) {
     next(error);

@@ -1,3 +1,5 @@
+
+
 # BackEndII
 
 API REST para una plataforma de eventos e inscripciones, desarrollada con Node.js, Express y MongoDB.
@@ -123,9 +125,9 @@ Por defecto, el servidor se ejecuta en:
 
 ## Arquitectura
 
-El proyecto utiliza una arquitectura por capas para separar responsabilidades.
+El proyecto utiliza una arquitectura por capas para separar responsabilidades, facilitar el mantenimiento y evitar que las capas superiores dependan directamente de los detalles de persistencia.
 
-Para los recursos que utilizan persistencia, el flujo general es:
+Para las operaciones que utilizan la base de datos, el flujo general es:
 
 ```text
 Route
@@ -139,20 +141,47 @@ Repository
 DAO
   ↓
 Model
+  ↓
+MongoDB
 ```
 
-Los controladores reciben las solicitudes HTTP y gestionan las respuestas. Los servicios contienen la lógica de negocio y utilizan repositorios y DAO para acceder a los modelos de datos.
+Cada capa cumple una responsabilidad específica:
 
-Las estrategias de autenticación se configuran en `src/config/passport.config.js`. Las estrategias de registro y login utilizan el repositorio de usuarios para consultar y guardar información.
+- **Routes:** definen los endpoints, los métodos HTTP y los middlewares que se ejecutan antes de llegar al controlador.
+- **Controllers:** reciben los datos de `req`, invocan los servicios correspondientes y construyen la respuesta HTTP. No contienen reglas de negocio ni acceden directamente a modelos, DAO o repositorios.
+- **Services:** concentran la lógica de negocio, las validaciones y las comprobaciones de permisos. Utilizan repositorios para obtener o modificar información.
+- **Repositories:** ofrecen operaciones orientadas al dominio y delegan las operaciones de persistencia en los DAO. No importan modelos Mongoose ni realizan consultas directamente.
+- **DAO (Data Access Object):** encapsulan el acceso a la base de datos. Son la única capa de esta arquitectura que importa los modelos Mongoose y ejecuta las consultas y operaciones de persistencia.
+- **Models:** definen los esquemas, campos, relaciones, validaciones e índices de Mongoose.
+
+De esta manera, los servicios no necesitan conocer cómo se almacenan los datos y los controladores no dependen de la implementación de la persistencia.
+
+### DTO (Data Transfer Object)
+
+La aplicación utiliza DTO para definir y controlar los datos que se envían en las respuestas de la API. Se encuentran en `src/dtos/`:
+
+- `user.dto.js`: construye la representación pública de un usuario.
+- `event.dto.js`: construye la representación de un evento y transforma los datos del organizador cuando la relación está poblada.
+- `ticket.dto.js`: construye la representación de un ticket y transforma las relaciones con el usuario y el evento.
+
+Los controladores aplican los DTO antes de devolver los datos al cliente. Esto permite mantener separada la representación de la API de los documentos internos de Mongoose.
+
+Los DTO de usuario no incluyen el campo `password`. Esta protección también se aplica cuando los usuarios aparecen como relaciones pobladas dentro de eventos o tickets. Por lo tanto, las respuestas no exponen contraseñas ni hashes de contraseñas.
+
+### Autenticación, correo y manejo de errores
+
+Las estrategias de autenticación se configuran en `src/config/passport.config.js`. Las estrategias de registro y login utilizan el repositorio de usuarios para consultar y guardar información. El acceso a los modelos continúa encapsulado en los DAO.
 
 El hash y la comparación de contraseñas se realizan mediante helpers ubicados en `src/utils/hash.js`.
 
-El envío de correos electrónicos se centraliza en `src/services/email.service.js`, utilizando Nodemailer.
+El envío de correos electrónicos se centraliza en `src/services/email.service.js`, utilizando Nodemailer. Este servicio se ocupa de la integración SMTP y se invoca desde el flujo de negocio correspondiente.
 
 La autenticación y autorización se complementan mediante middlewares:
 
 - `auth.middleware.js`: verifica el JWT recibido mediante la cookie `currentUser` y establece la identidad autenticada en `req.user`.
 - `authorize.middleware.js`: verifica que el rol del usuario esté autorizado para acceder al recurso solicitado.
+- `error.middleware.js`: centraliza el tratamiento de errores y la respuesta HTTP correspondiente.
+- `notFound.middleware.js`: gestiona las rutas que no existen.
 
 ## Estructura del proyecto
 
@@ -174,6 +203,10 @@ BackEndII/
 │   │   ├── sessions.dao.js
 │   │   ├── ticket.dao.js
 │   │   └── users.dao.js
+│   ├── dtos/
+│   │   ├── event.dto.js
+│   │   ├── ticket.dto.js
+│   │   └── user.dto.js
 │   ├── middlewares/
 │   │   ├── auth.middleware.js
 │   │   ├── authorize.middleware.js
@@ -515,7 +548,8 @@ La inscripción se confirma si se cumplen las siguientes condiciones:
 La reserva de cupos se realiza mediante una operación atómica en la base de datos, evitando superar la capacidad máxima del evento ante solicitudes simultáneas.
 
 Al confirmar la inscripción, se crea un ticket con un código de reserva único y se intenta enviar un correo electrónico de confirmación.
-El ticket se registra inicialmente con estado confirmed y mantiene una referencia al usuario y al evento.
+
+El ticket se registra inicialmente con estado `confirmed` y mantiene una referencia al usuario y al evento.
 
 Respuesta exitosa (`201 Created`):
 
@@ -561,11 +595,11 @@ El modelo `Ticket` contempla los siguientes estados:
 | `pending` | Inscripción pendiente. |
 | `cancelled` | Inscripción cancelada. |
 
-Actualmente, el flujo de inscripción crea los tickets directamente con estado confirmed. El estado pending está contemplado en el modelo y se considera activo, aunque no se utiliza en el proceso actual de inscripción.
+Actualmente, el flujo de inscripción crea los tickets directamente con estado `confirmed`. El estado `pending` está contemplado en el modelo y se considera activo, aunque no se utiliza en el proceso actual de inscripción.
 
-Los tickets con estado confirmed o pending se consideran activos a efectos de impedir inscripciones duplicadas.
+Los tickets con estado `confirmed` o `pending` se consideran activos a efectos de impedir inscripciones duplicadas.
 
-En el flujo actual, las inscripciones se crean directamente con estado confirmed. La cantidad de cupos reservados se incrementa al confirmar una inscripción y se reduce cuando se cancela el ticket. Los tickets cancelados no se consideran inscripciones activas.
+En el flujo actual, las inscripciones se crean directamente con estado `confirmed`. La cantidad de cupos reservados se incrementa al confirmar una inscripción y se reduce cuando se cancela el ticket. Los tickets cancelados no se consideran inscripciones activas.
 
 ### Control de cupos y reglas de negocio
 
@@ -814,9 +848,8 @@ El registro público siempre asigna el rol `user`.
 
 La autorización se implementa mediante middlewares y validaciones en la capa de servicios:
 
-auth.middleware.js: verifica el JWT recibido mediante la cookie currentUser y establece la identidad autenticada en req.user.
-
-authorize.middleware.js: permite restringir el acceso a determinadas rutas según los roles del usuario.
+- `auth.middleware.js`: verifica el JWT recibido mediante la cookie `currentUser` y establece la identidad autenticada en `req.user`.
+- `authorize.middleware.js`: permite restringir el acceso a determinadas rutas según los roles del usuario.
 
 Los servicios de eventos y tickets realizan las comprobaciones de propiedad correspondientes, verificando que el usuario autenticado sea el propietario del recurso. Los administradores pueden acceder sin estar sujetos a estas restricciones de propiedad.
 
