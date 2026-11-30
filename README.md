@@ -99,9 +99,13 @@ JWT_SECRET=clave_de_prueba_no_utilizar_en_produccion
 JWT_EXPIRES_IN=1h
 ```
 
-Si se utiliza MongoDB Atlas, reemplazar la URI de ejemplo por la propia, manteniendo el nombre de base de datos `backendii_test`.
+Si se utiliza MongoDB Atlas, reemplazar la URI de ejemplo por la URI de conexión propia, manteniendo el nombre de la base de datos `backendii_test`.
 
 Las pruebas verifican que la conexión corresponda a `backendii_test` antes de ejecutar operaciones de limpieza o modificación de datos.
+
+El script de pruebas carga primero `.env.test.example` y luego `.env.test`, si este último existe. Los valores de `.env.test` tienen prioridad sobre los de la plantilla.
+
+Si no existe `.env.test`, se utiliza la configuración de `.env.test.example`. En ese caso, debe estar disponible una instancia local de MongoDB o modificarse la configuración para utilizar una instancia accesible.
 
 El archivo `.env.test` contiene configuración local y no debe subirse al repositorio. La plantilla `.env.test.example` sí se incluye para facilitar la configuración del entorno de pruebas.
 
@@ -118,10 +122,6 @@ Para iniciar el servidor en modo desarrollo con Nodemon:
 ```bash
 npm run dev
 ```
-
-Por defecto, el servidor se ejecuta en:
-
-`http://localhost:8080`
 
 ## Arquitectura
 
@@ -899,7 +899,11 @@ Para ejecutar las pruebas:
 npm test
 ```
 
-El comando utiliza el archivo `.env.test` para conectarse a la base de datos independiente `backendii_test`.
+El comando carga inicialmente la configuración de `.env.test.example` y, si existe, utiliza también `.env.test`, cuyos valores tienen prioridad sobre los de la plantilla.
+
+De esta manera, se puede ejecutar el comando utilizando una configuración local sin necesidad de modificar los archivos del repositorio.
+
+Las pruebas se conectan a la base de datos independiente `backendii_test`. Es necesario contar con una instancia de MongoDB accesible y correctamente configurada.
 
 ### Casos cubiertos
 
