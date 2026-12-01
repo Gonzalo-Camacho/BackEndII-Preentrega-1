@@ -2,7 +2,6 @@
 import { Router } from "express";
 import passport from "../config/passport.config.js";
 import {
-  getSessionsController,
   registerUserController,
   loginUserController,
   getCurrentUserController,
@@ -21,8 +20,6 @@ router.get(
   authorizeMiddleware("admin"),
   getUsersController
 );
-
-router.get("/", getSessionsController);
 
 router.post(
   "/register",
@@ -66,7 +63,7 @@ router.post(
 
 router.get(
   "/current",
-  passport.authenticate("current", { session: false }),
+  authMiddleware,
   getCurrentUserController
 );
 

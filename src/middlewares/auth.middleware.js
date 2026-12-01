@@ -1,22 +1,24 @@
-import { verifyToken } from "../utils/jwt.js";
+
+import passport from "../config/passport.config.js";
 
 export const authMiddleware = (req, res, next) => {
-  const token = req.cookies?.currentUser;
+  passport.authenticate(
+    "current",
+    { session: false },
+    (error, user) => {
+      if (error) {
+        return next(error);
+      }
 
-  if (!token) {
-    return res.status(401).json({
-      status: "error",
-      message: "No autenticado"
-    });
-  }
+      if (!user) {
+        return res.status(401).json({
+          status: "error",
+          message: "No autenticado"
+        });
+      }
 
-  try {
-    req.user = verifyToken(token);
-    next();
-  } catch (error) {
-    return res.status(401).json({
-      status: "error",
-      message: "No autenticado"
-    });
-  }
+      req.user = user;
+      next();
+    }
+  )(req, res, next);
 };

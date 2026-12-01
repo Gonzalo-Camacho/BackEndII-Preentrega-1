@@ -1,9 +1,11 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
-import { Strategy as JwtStrategy } from "passport-jwt";
+import { Strategy as JwtStrategy, ExtractJwt } from "passport-jwt";
+import { JWT_SECRET } from "../config/env.config.js";
 
 import {
   getUserByEmail,
+  getUserById,
   saveUser
 } from "../repositories/users.repository.js";
 
@@ -12,13 +14,7 @@ import {
   comparePassword
 } from "../utils/hash.js";
 
-import { JWT_SECRET } from "./env.config.js";
-
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const cookieExtractor = (req) => {
-  return req?.cookies?.currentUser ?? null;
-};
 
 passport.use(
   "register",
@@ -141,22 +137,32 @@ passport.use(
   )
 );
 
+const cookieExtractor = (req) => {
+  return req?.cookies?.currentUser ?? null;
+};
+
 passport.use(
   "current",
   new JwtStrategy(
     {
-      jwtFromRequest: cookieExtractor,
-      secretOrKey: JWT_SECRET,
-      passReqToCallback: true
+      jwtFromRequest: ExtractJwt.fromExtractors([cookieExtractor]),
+      secretOrKey: JWT_SECRET
     },
-    (req, payload, done) => {
-      const { id, email, role } = payload;
+    async (payload, done) => {
+      try {
+        const user = await getUserById(payload.id);
 
-      if (!id || !email || !role) {
-        return done(null, false);
+        if (!user) {
+          return done(null, false);
+        }
+
+        return done(null, {
+          ...user,
+          id: user._id.toString()
+        });
+      } catch (error) {
+        return done(error);
       }
-
-      return done(null, { id, email, role });
     }
   )
 );

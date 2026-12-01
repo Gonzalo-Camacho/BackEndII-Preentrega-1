@@ -204,6 +204,12 @@ export const updateExistingEvent = async (eventId, updateData, user) => {
     }
 
     updateData.capacity = Number(updateData.capacity);
+
+    if (updateData.capacity < event.reservedSeats) {
+      throw createValidationError(
+        "La capacidad no puede ser inferior a los cupos reservados"
+      );
+    }
   }
 
   // Validar precio

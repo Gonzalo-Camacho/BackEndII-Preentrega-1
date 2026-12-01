@@ -1,4 +1,3 @@
-
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -7,8 +6,10 @@ import request from "supertest";
 import app from "../src/app.js";
 import User from "../src/models/User.js";
 import Event from "../src/models/Event.js";
+import Ticket from "../src/models/Ticket.js";
 import { MONGO_URL } from "../src/config/env.config.js";
 import { generateToken } from "../src/utils/jwt.js";
+import { createEventTicket } from "../src/services/ticket.service.js";
 
 const testEmails = [
   "autotest-user-events@example.com",
@@ -112,6 +113,12 @@ before(async () => {
 after(async () => {
   if (mongoose.connection.readyState === 1) {
     if (mongoose.connection.name === "backendii_test") {
+      await Ticket.deleteMany({
+        user: {
+          $in: [user?._id, organizer?._id, admin?._id]
+        }
+      });
+
       await Event.deleteMany({
         organizer: {
           $in: [user?._id, organizer?._id, admin?._id]
@@ -328,6 +335,38 @@ test("Control de propiedad de eventos", async (t) => {
       organizer._id.toString()
     );
   });
+});
+
+test("Validación de capacidad con reservas existentes", async () => {
+  const event = await Event.create({
+    ...testEventData,
+    title: "Evento para probar capacidad reservada",
+    organizer: organizer._id,
+    status: "published",
+    capacity: 50,
+    reservedSeats: 0
+  });
+
+  await createEventTicket(
+    event._id.toString(),
+    user._id.toString(),
+    30,
+    async () => {}
+  );
+
+  const response = await request(app)
+    .put(`/api/events/${event._id}`)
+    .set("Cookie", authCookie(organizerToken))
+    .send({
+      capacity: 20
+    });
+
+  assert.equal(response.status, 400);
+
+  const updatedEvent = await Event.findById(event._id);
+
+  assert.equal(updatedEvent.capacity, 50);
+  assert.equal(updatedEvent.reservedSeats, 30);
 });
 
 test("Consulta pública de eventos", async (t) => {

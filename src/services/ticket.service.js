@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+
 import { randomUUID } from "node:crypto";
 
 import {
@@ -7,10 +7,16 @@ import {
   getTicketsByEventRepository,
   getActiveTicketRepository,
   getTicketByIdRepository,
-  cancelTicketRepository
+  cancelTicketWithTransactionRepository,
+  isValidTicketObjectIdRepository
 } from "../repositories/ticket.repository.js";
 
-import { getEventById, reserveSeatsRepository, releaseSeatsRepository } from "../repositories/event.repository.js";
+import {
+  getEventById,
+  reserveSeatsRepository,
+  releaseSeatsRepository
+} from "../repositories/event.repository.js";
+
 import { getUserById } from "../repositories/users.repository.js";
 import { sendTicketConfirmation } from "./email.service.js";
 
@@ -21,7 +27,7 @@ const createError = (message, statusCode = 400) => {
 };
 
 const validateObjectId = (id, label) => {
-  if (!mongoose.isValidObjectId(id)) {
+  if (!isValidTicketObjectIdRepository(id)) {
     throw createError(`${label} no válido`, 400);
   }
 };
@@ -73,7 +79,10 @@ export const createEventTicket = async (
   );
 
   if (!reservedEvent) {
-    throw createError("No hay suficientes cupos disponibles o el evento ya no admite inscripciones", 409);
+    throw createError(
+      "No hay suficientes cupos disponibles o el evento ya no admite inscripciones",
+      409
+    );
   }
 
   const reservationCode = randomUUID();
@@ -164,30 +173,11 @@ export const cancelUserTicket = async (ticketId, user) => {
   const isOwner = ticket.user.toString() === user.id;
 
   if (!isAdmin && !isOwner) {
-    throw createError("No tenés permisos para cancelar este ticket", 403);
-  }
-
-  if (ticket.status === "cancelled") {
-    throw createError("El ticket ya está cancelado", 409);
-  }
-
-  const cancelledTicket = await cancelTicketRepository(ticketId);
-
-  if (!cancelledTicket) {
-    throw createError("El ticket ya fue cancelado", 409);
-  }
-
-  const releasedEvent = await releaseSeatsRepository(
-    ticket.event._id,
-    ticket.quantity
-  );
-
-  if (!releasedEvent) {
     throw createError(
-      "El ticket fue cancelado, pero no se pudieron liberar los cupos",
-      500
+      "No tenés permisos para cancelar este ticket",
+      403
     );
   }
 
-  return cancelledTicket;
+  return cancelTicketWithTransactionRepository(ticketId);
 };

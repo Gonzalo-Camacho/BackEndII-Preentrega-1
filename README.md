@@ -8,7 +8,7 @@ API REST para una plataforma de eventos e inscripciones, desarrollada con Node.j
 
 **Plataforma de Eventos e Inscripciones.**
 
-El proyecto implementa una API REST para gestionar eventos, usuarios, sesiones, tickets e inscripciones, utilizando una arquitectura organizada por capas, autenticación mediante Passport y JWT, y autorización basada en roles.
+El proyecto implementa una API REST para gestionar eventos, usuarios, tickets e inscripciones, utilizando una arquitectura organizada por capas, autenticación mediante Passport y JWT, y autorización basada en roles.
 
 ## Tecnologías
 
@@ -63,7 +63,6 @@ MONGO_URL=mongodb://localhost:27017/backendii
 JWT_SECRET=change_this_secret
 JWT_EXPIRES_IN=1h
 
-# Configuración de correo (SMTP)
 MAIL_HOST=smtp.example.com
 MAIL_PORT=587
 MAIL_USER=tu_correo@example.com
@@ -83,11 +82,9 @@ Las variables de correo permiten configurar el envío de confirmaciones mediante
 
 Las pruebas automatizadas utilizan una base de datos independiente de la utilizada por la aplicación.
 
-Para configurar el entorno de pruebas:
+El proyecto incluye `.env.test.example`, que permite ejecutar las pruebas sin crear manualmente un archivo `.env.test`.
 
-1. Crear una copia del archivo `.env.test.example` y nombrarla `.env.test`.
-2. Configurar `MONGO_URL` con la URI de conexión correspondiente a la base de datos `backendii_test`.
-3. Verificar que la base de datos utilizada se llame `backendii_test`.
+Para utilizar una configuración propia, se puede crear `.env.test` a partir de `.env.test.example` y configurar `MONGO_URL` con la URI correspondiente a la base de datos `backendii_test`.
 
 Ejemplo de configuración:
 
@@ -200,7 +197,6 @@ BackEndII/
 │   │   └── ticket.controller.js
 │   ├── dao/
 │   │   ├── event.dao.js
-│   │   ├── sessions.dao.js
 │   │   ├── ticket.dao.js
 │   │   └── users.dao.js
 │   ├── dtos/
@@ -218,7 +214,6 @@ BackEndII/
 │   │   └── User.js
 │   ├── repositories/
 │   │   ├── event.repository.js
-│   │   ├── sessions.repository.js
 │   │   ├── ticket.repository.js
 │   │   └── users.repository.js
 │   ├── routes/
@@ -231,9 +226,9 @@ BackEndII/
 │   │   ├── sessions.service.js
 │   │   └── ticket.service.js
 │   └── utils/
-│       ├── .gitkeep
 │       ├── hash.js
-│       └── jwt.js
+│       ├── jwt.js
+│       └── validators.js
 ├── test/
 │   ├── email.test.js
 │   ├── events.test.js
@@ -669,13 +664,7 @@ Las principales reglas son:
 - Los eventos cancelados no pueden modificarse.
 - La cancelación se realiza mediante un cambio de estado y no mediante la eliminación del registro.
 
-### Sesiones y usuarios
-
-#### Obtener sesiones
-
-`GET /api/sessions`
-
-Obtiene la información de sesiones que expone el servicio.
+### Autenticación y usuarios
 
 #### Registrar usuario
 
@@ -878,7 +867,7 @@ Las contraseñas se almacenan mediante bcrypt y nunca se guardan en texto plano.
 
 ## Pruebas automatizadas
 
-El proyecto incorpora pruebas automatizadas para verificar el funcionamiento de los endpoints de registro, login, gestión de sesiones, autorización por roles, eventos, tickets, inscripciones, cancelaciones y envío de correos.
+El proyecto incorpora pruebas automatizadas para verificar el funcionamiento de los endpoints de registro, autenticación, autorización por roles, eventos, tickets, inscripciones, cancelaciones y envío de correos.
 
 Las pruebas se implementan con:
 
@@ -915,7 +904,7 @@ Las pruebas se conectan a la base de datos independiente `backendii_test`. Es ne
 - Almacenamiento de la contraseña mediante hash.
 - Rechazo de un email duplicado: `409 Conflict`.
 
-**Inicio de sesión y gestión de sesiones:**
+**Registro, inicio de sesión y autenticación:**
 
 - Login con credenciales correctas: `200 OK`.
 - Generación de la cookie `currentUser`.
@@ -934,7 +923,7 @@ Las pruebas se conectan a la base de datos independiente `backendii_test`. Es ne
 - Control de propiedad de eventos.
 - Validación de fechas, capacidad, precio y estados.
 - Validación de filtros, paginación y ordenamiento.
-- Restricciones para modificar eventos cancelados o finalizados.
+- Restricciones para modificar eventos cancelados.
 
 **Inscripciones y tickets:**
 
@@ -964,7 +953,7 @@ Las pruebas utilizan usuarios y eventos específicos para los casos automatizado
 
 La conexión a la base de datos de pruebas se verifica antes de realizar operaciones de limpieza, evitando ejecutar estas operaciones sobre la base de datos habitual.
 
-En la última ejecución se verificaron **76 pruebas aprobadas y 0 fallidas**.
+En la última ejecución se verificaron **78 pruebas aprobadas y 0 fallidas**.
 
 ## Proveedores externos futuros
 

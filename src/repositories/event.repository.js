@@ -27,6 +27,6 @@ export const reserveSeatsRepository = async (eventId, quantity) => {
   return reserveEventSeats(eventId, quantity);
 };
 
-export const releaseSeatsRepository = async (eventId, quantity) => {
-  return releaseEventSeats(eventId, quantity);
+export const releaseSeatsRepository = async (eventId, quantity, session) => {
+  return releaseEventSeats(eventId, quantity, session);
 };

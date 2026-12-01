@@ -1,4 +1,4 @@
-
+import { randomUUID } from "node:crypto";
 import { before, after, test } from "node:test";
 import assert from "node:assert/strict";
 import mongoose from "mongoose";
@@ -224,7 +224,7 @@ test("Inscripción a eventos", async (t) => {
     const response = await request(app)
       .post(`/api/events/${draftEvent._id}/tickets`)
       .set("Cookie", authCookie(userToken))
-     .send({ quantity: 1 });
+      .send({ quantity: 1 });
 
     assert.equal(response.status, 400);
   });
@@ -315,6 +315,46 @@ test("Inscripción a eventos", async (t) => {
   });
 });
 
+
+test("Inscripciones concurrentes y capacidad del evento", async () => {
+  const concurrentEvent = await Event.create({
+    ...testEventData,
+    title: "Evento para prueba de concurrencia",
+    capacity: 5,
+    reservedSeats: 0,
+    organizer: organizer._id,
+    status: "published"
+  });
+
+  const responses = await Promise.all([
+    request(app)
+      .post(`/api/events/${concurrentEvent._id}/tickets`)
+      .set("Cookie", authCookie(userToken))
+      .send({ quantity: 3 }),
+
+    request(app)
+      .post(`/api/events/${concurrentEvent._id}/tickets`)
+      .set("Cookie", authCookie(otherUserToken))
+      .send({ quantity: 3 })
+  ]);
+
+  const statuses = responses.map((response) => response.status).sort();
+
+  assert.deepEqual(statuses, [201, 409]);
+
+  const updatedEvent = await Event.findById(concurrentEvent._id);
+
+  assert.equal(updatedEvent.reservedSeats, 3);
+
+  const tickets = await Ticket.find({
+    event: concurrentEvent._id
+  });
+
+  assert.equal(tickets.length, 1);
+  assert.equal(tickets[0].quantity, 3);
+});
+
+
 test("Consulta de tickets", async (t) => {
   await t.test("Un usuario puede consultar sus propios tickets", async () => {
     const response = await request(app)
@@ -383,7 +423,6 @@ test("Consulta de tickets", async (t) => {
 });
 
 test("Cancelación de tickets", async (t) => {
-
   await t.test("No permite cancelar un ticket sin autenticación", async () => {
     const response = await request(app)
       .patch(`/api/tickets/${userTicket._id}/cancel`);
@@ -457,6 +496,37 @@ test("Cancelación de tickets", async (t) => {
     const updatedEvent = await Event.findById(mainEvent._id);
 
     assert.equal(updatedEvent.reservedSeats, 1);
+  });
+
+  await t.test("Revierte la cancelación si no se pueden liberar los cupos", async () => {
+    const rollbackEvent = await Event.create({
+      ...testEventData,
+      title: "Evento para probar rollback",
+      organizer: organizer._id,
+      status: "published",
+      capacity: 5,
+      reservedSeats: 0
+    });
+
+    const rollbackTicket = await Ticket.create({
+      user: user._id,
+      event: rollbackEvent._id,
+      quantity: 2,
+      status: "confirmed",
+      reservationCode: randomUUID()
+    });
+
+    const response = await request(app)
+      .patch(`/api/tickets/${rollbackTicket._id}/cancel`)
+      .set("Cookie", authCookie(userToken));
+
+    assert.equal(response.status, 500);
+
+    const updatedTicket = await Ticket.findById(rollbackTicket._id);
+    const updatedEvent = await Event.findById(rollbackEvent._id);
+
+    assert.equal(updatedTicket.status, "confirmed");
+    assert.equal(updatedEvent.reservedSeats, 0);
   });
 });
 

@@ -24,30 +24,18 @@ export const findActiveTicketByUserAndEvent = (userId, eventId) => {
   });
 };
 
-export const countOccupiedSeats = async (eventId) => {
-  const result = await Ticket.aggregate([
-    {
-      $match: {
-        event: eventId,
-        status: { $in: ["confirmed", "pending"] }
-      }
-    },
-    {
-      $group: {
-        _id: null,
-        total: { $sum: "$quantity" }
-      }
-    }
-  ]);
+export const findTicketById = (ticketId, session) => {
+  const query = Ticket.findById(ticketId)
+    .populate("event", "title date location");
 
-  return result[0]?.total || 0;
+  if (session) {
+    query.session(session);
+  }
+
+  return query;
 };
 
-export const findTicketById = (ticketId) => {
-  return Ticket.findById(ticketId).populate("event", "title date location");
-};
-
-export const cancelTicket = (ticketId) => {
+export const cancelTicket = (ticketId, session) => {
   return Ticket.findOneAndUpdate(
     {
       _id: ticketId,
@@ -59,7 +47,8 @@ export const cancelTicket = (ticketId) => {
     },
     {
       returnDocument: "after",
-      runValidators: true
+      runValidators: true,
+      ...(session && { session })
     }
   );
 };

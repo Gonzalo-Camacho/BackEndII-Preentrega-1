@@ -126,17 +126,13 @@ export const reserveEventSeats = async (eventId, quantity) => {
   );
 };
 
-export const releaseEventSeats = async (eventId, quantity) => {
+export const releaseEventSeats = async (eventId, quantity, session) => {
   return Event.findOneAndUpdate(
+    { _id: eventId, reservedSeats: { $gte: quantity } },
+    { $inc: { reservedSeats: -quantity } },
     {
-      _id: eventId,
-      reservedSeats: { $gte: quantity }
-    },
-    {
-      $inc: { reservedSeats: -quantity }
-    },
-    {
-      returnDocument: "after"
+      returnDocument: "after",
+      ...(session && { session })
     }
   );
 };
